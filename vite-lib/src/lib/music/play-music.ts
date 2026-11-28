@@ -1,10 +1,8 @@
 import { AbstractSoundDeck } from "../AbstractSoundDeck"
 import { SoundControl } from "../SoundControl"
+import { Metronome } from "./metronome"
 import { EnhancedStave } from "./staves"
 import { Instrument, Stave, StaveNote } from "./types"
-
-
-
 
 type BeatCallback = { (beat: number): void }
 type VoidCallback = { (): void }
@@ -26,9 +24,6 @@ export type MusicControl = {
     isFading: boolean,
 }
 
-const wait = async (seconds: number) => {
-    return new Promise(resolve => setTimeout(resolve, seconds * 1000))
-}
 
 const playNote = (soundDeck: AbstractSoundDeck, { note: note, beats }: StaveNote, instrument: Instrument, volume = 1, tempo = 2): SoundControl | null => {
     if (!note) {
@@ -54,151 +49,119 @@ const playNote = (soundDeck: AbstractSoundDeck, { note: note, beats }: StaveNote
     })
 }
 
-
-type PlayState = {
-    aborted: boolean;
-    currentBeat: number;
-    paused: boolean;
-    tempo: number;
-    volume: number;
-    fadeRate?: number;
-}
-
 const getQuarterBeatInSeconds = (tempo: number) => .25 / tempo
 
 export const playMusic = (soundDeck: AbstractSoundDeck) => (staves: Array<Stave | EnhancedStave>, tempo = 2, loop = false): MusicControl => {
-    const playState: PlayState = { aborted: false, currentBeat: 0, paused: false, tempo, volume: 1, fadeRate: undefined };
-    const enhancedStaves = staves.map(stave => stave instanceof EnhancedStave ? stave : new EnhancedStave(stave.instrument, stave.notes, stave.volume))
+    const state = {
+        tempo,
+        volume: 1,
+        fadeRate: 0,
+    }
+    const enhancedStaves = staves.map(stave =>
+        stave instanceof EnhancedStave
+            ? stave
+            : new EnhancedStave(stave.instrument, stave.notes, stave.volume)
+    )
     const musicDuration = Math.max(...enhancedStaves.map(s => s.duration))
-    const eventTarget = new EventTarget()
 
-    const stop = () => {
-        playState.aborted = true
-        eventTarget.dispatchEvent(new Event('stopped'))
+    let onBeatFunction: BeatCallback = () => { }
+    let onQuarterBeatFunction: BeatCallback = () => { }
+    let onFinishFunction: VoidCallback = () => { }
+
+    const metronome = new Metronome(
+        getQuarterBeatInSeconds(state.tempo) * 1000,
+        0.25
+    )
+
+
+    const onBeat = (callback: BeatCallback) => {
+        onBeatFunction = callback
     }
-
-    const pause = () => {
-        playState.paused = true
-        return playState.currentBeat
+    const onQuarterBeat = (callback: BeatCallback) => {
+        onQuarterBeatFunction = callback
     }
-
-    const resume = () => {
-        if (!playState.paused) {
-            return
-        }
-        playState.paused = false
-        eventTarget.dispatchEvent(new Event('resumed'))
+    const onFinish = (callback: VoidCallback) => {
+        onFinishFunction = callback
     }
 
     const fadeOut = (seconds: number) => {
         const validatedSeconds = Math.max(0.1, seconds);
-        const quarterBeatDuration = getQuarterBeatInSeconds(playState.tempo)
+        const quarterBeatDuration = getQuarterBeatInSeconds(state.tempo)
         const quartsBeatsToFadeOutOver = Math.ceil(validatedSeconds / quarterBeatDuration)
-        playState.fadeRate = 1 / quartsBeatsToFadeOutOver
+        state.fadeRate = 1 / quartsBeatsToFadeOutOver
     }
 
-    // TO DO - keep a proper array of callbacks
-    const subscribeToBeat = ((callback: BeatCallback) => {
-        eventTarget.addEventListener('metronome', (event) => {
-            if (!(event instanceof MessageEvent)) {
-                return
-            }
-            const { data } = event
-            if (typeof data !== 'number') {
-                return
-            }
-            callback(data)
-        })
-    })
-    const subscribeToQuarterBeat = ((callback: BeatCallback) => {
-        eventTarget.addEventListener('quarter-beat', (event) => {
-            if (!(event instanceof MessageEvent)) {
-                return
-            }
-            const { data } = event
-            if (typeof data !== 'number') {
-                return
-            }
-            callback(data)
-        })
-    })
+    const getCurrentBeat = () => metronome.beats
 
-    const subscribeToFinish = ((callback: VoidCallback) => {
-        eventTarget.addEventListener('finished', () => {
-            callback()
-        })
-    })
+    const stop = () => {
+        metronome.clear()
+    }
 
-    const playUntil = new Promise<boolean>((resolve) => {
-        const nextQuarterBeat = async (time: number): Promise<void> => {
-            if (playState.paused || playState.aborted) {
-                return
-            }
-            eventTarget.dispatchEvent(new MessageEvent<number>('quarter-beat', { data: playState.currentBeat }))
-            if (playState.currentBeat % 1 === 0) {
-                eventTarget.dispatchEvent(new MessageEvent<number>('metronome', { data: playState.currentBeat }))
+    const pause = () => {
+        metronome.stop()
+        return getCurrentBeat()
+    }
+
+    const resume = () => {
+        metronome.start()
+    }
+
+
+    const whenEnded = new Promise<boolean>(resolve => {
+
+        const finish = () => {
+            metronome.clear()
+            onFinishFunction()
+            return resolve(true)
+        }
+
+        const handleQuarterBeat = (time: number) => {
+            onQuarterBeatFunction(time)
+            if (time % 1 === 0) {
+                onBeatFunction(time)
             }
 
-            if (playState.volume <= 0) {
-                eventTarget.dispatchEvent(new Event('finished'))
-                resolve(true)
-                return
-            }
-
-            if (playState.currentBeat >= musicDuration) {
-                if (loop) {
-                    playState.currentBeat = 0
-                    return nextQuarterBeat(playState.currentBeat)
-                }
-                eventTarget.dispatchEvent(new Event('finished'))
-                resolve(true)
-                return
+            if (state.volume <= 0) {
+                finish()
             }
 
             enhancedStaves.forEach(stave => {
                 const notesAtTime = stave.indexedNotes.get(time) ?? [];
                 notesAtTime.forEach(note => {
-                    playNote(soundDeck, note, stave.instrument, (stave.volume ?? 1) * playState.volume, tempo)
+                    playNote(soundDeck, note, stave.instrument, (stave.volume ?? 1) * state.volume, tempo)
                 })
             })
 
-            if (playState.fadeRate) {
-                playState.volume -= playState.fadeRate
+            if (state.fadeRate) {
+                state.volume -= state.fadeRate
             }
-            await wait(getQuarterBeatInSeconds(playState.tempo))
-            playState.currentBeat = time + .25
-            return nextQuarterBeat(playState.currentBeat)
+
+            if (getCurrentBeat() >= musicDuration) {
+                if (loop) {
+                    metronome.resetTimer()
+                    return
+                }
+                finish()
+            }
         }
 
-        eventTarget.addEventListener('stopped', () => {
-            resolve(false)
-        }, { once: true })
-
-        eventTarget.addEventListener('resumed', () => {
-            nextQuarterBeat(playState.currentBeat)
-        })
-
-        nextQuarterBeat(0)
+        metronome.subscribe(handleQuarterBeat)
+        metronome.start()
     })
 
     return {
-        whenEnded: playUntil,
+        get musicDuration() { return musicDuration },
         stop,
         pause,
         resume,
+        onBeat,
+        onQuarterBeat,
+        onFinish,
         fadeOut,
-        get musicDuration() { return musicDuration },
-        get currentBeat() { return playState.currentBeat },
-        get isPaused() { return playState.paused },
-        get isFading() { return !!playState.fadeRate },
-        onQuarterBeat: subscribeToQuarterBeat,
-        onBeat: subscribeToBeat,
-        onFinish: subscribeToFinish,
-        get tempo() {
-            return playState.tempo
-        },
-        set tempo(value: number) {
-            playState.tempo = Math.max(1, value)
-        }
+        get currentBeat() { return getCurrentBeat() },
+        get isPaused() { return metronome.isRunning },
+        get tempo() { return state.tempo },
+        get isFading() { return !!state.fadeRate },
+        whenEnded
     }
 }

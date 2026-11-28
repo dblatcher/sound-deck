@@ -1,5 +1,4 @@
-import { EnhancedStave, MusicControl, parseStaveNotes, PitchedNote, playMusic, SoundControl, SoundDeck } from "../src";
-
+import { EnhancedStave, MusicControl, parseStaveNotes, PitchedNote, playMusic, SoundControl, SoundDeck, Metronome } from "../src";
 
 const mySoundDeck = new SoundDeck(undefined, true);
 
@@ -80,22 +79,22 @@ document.body.appendChild(makePlayButton('test chord', () => {
             }, [
                 {
                     beats: 2,
-                    atBeat: betweenBeats*0,
+                    atBeat: betweenBeats * 0,
                     note: cNote
                 },
                 ...([cNote, eNote].map(note => ({
                     beats: 2,
-                    atBeat: betweenBeats*1,
+                    atBeat: betweenBeats * 1,
                     note
                 }))),
                 ...([cNote, eNote, gNote].map(note => ({
                     beats: 2,
-                    atBeat: betweenBeats*2,
+                    atBeat: betweenBeats * 2,
                     note
                 }))),
                 ...([cNote, eNote, gNote, bFlatNote].map(note => ({
                     beats: 8,
-                    atBeat: betweenBeats*3,
+                    atBeat: betweenBeats * 3,
                     note
                 }))),
 
@@ -104,4 +103,47 @@ document.body.appendChild(makePlayButton('test chord', () => {
         , 6, false)
 }));
 
+const makeMetronmeWidget = () => {
+    const metronome = new Metronome(500)
+    const section = document.createElement('section')
+    section.innerHTML = `
+        <header>metronome</header>
+        <button data-start>start</button>
+        <button data-stop>stop</button>
+        <button data-fast>faster</button>
+        <button data-slow>slower</button>
+        <div data-feedback>0</div>
+    `
+    const feedback = section.querySelector('[data-feedback]')
 
+    metronome.subscribe((beats) => {
+        mySoundDeck.playNoise({
+            frequency: 1200,
+            endFrequency: 1200,
+            playPattern: [
+                { time: 0, vol: 1 },
+                { time: 1, vol: 0 }
+            ],
+            duration: .05,
+            volume: 1,
+        })
+        feedback!.innerHTML = `${beats}, ${metronome.currentPeriod}`
+    })
+
+    section.querySelector('button[data-start]')?.addEventListener('click', () => {
+        metronome.start()
+    })
+    section.querySelector('button[data-stop]')?.addEventListener('click', () => {
+        metronome.stop()
+    })
+    section.querySelector('button[data-fast]')?.addEventListener('click', () => {
+        metronome.changePeriod(Math.max(100, metronome.currentPeriod - 100))
+    })
+    section.querySelector('button[data-slow]')?.addEventListener('click', () => {
+        metronome.changePeriod(Math.min(2000, metronome.currentPeriod + 100))
+    })
+
+    return section
+}
+
+document.body.appendChild(makeMetronmeWidget())
