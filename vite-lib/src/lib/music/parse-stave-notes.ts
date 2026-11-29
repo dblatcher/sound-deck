@@ -54,3 +54,61 @@ export const parseStaveNotes = (input: string): StaveNote[] => {
     })
     return notes
 }
+
+
+
+const BRACKET_SET_PATTERN = /\[[^\[\]]*\]/gm
+
+
+const parseNoteAndOctive = (noteString: string) => {
+    const octive = Number(noteString.substring(noteString.length - 1))
+    const note = noteString.substring(0, noteString.length - 1).trim()
+    if (isOctive(octive) && isNote(note)) {
+        return [{ octive, note }]
+    }
+    return []
+}
+
+const parseSet = (set: string[]) => {
+    const [timeString, ...noteStrings] = set;
+    const beats = Number(timeString)
+    if (isNaN(beats)) {
+        return []
+    }
+    return [{
+        beats,
+        notesAndOctives: noteStrings.flatMap(parseNoteAndOctive)
+    }]
+}
+
+export const parseStaveChords = (input: string): StaveNote[] => {
+
+    const sets = Array.from(input.matchAll(BRACKET_SET_PATTERN)).map(match => match[0])
+
+    const separatedSets = sets.map(set => set
+        .replaceAll("[", '')
+        .replaceAll("]", '')
+        .split(",")
+        .filter(member => member.length > 0)
+    ).filter(set => set.length > 0)
+
+    const noteSets = separatedSets.flatMap(parseSet);
+    const staveNotes: StaveNote[] = []
+    let beatAt = 1
+
+    noteSets.forEach(noteSet => {
+        noteSet.notesAndOctives.forEach(noteAndOctive => {
+            const staveNote: StaveNote = {
+                beats: noteSet.beats,
+                atBeat: beatAt,
+                note: new PitchedNote(noteAndOctive.note, noteAndOctive.octive)
+            }
+            staveNotes.push(staveNote)
+        })
+
+        beatAt += noteSet.beats;
+
+    })
+
+    return staveNotes
+}

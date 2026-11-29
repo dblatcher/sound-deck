@@ -19,14 +19,17 @@ export class EnhancedStave implements Stave {
     }
     get duration() {
         const lastNote = this.notes[this.notes.length - 1];
+        if (!lastNote) {
+            return 0
+        }
         return lastNote.atBeat + lastNote.beats;
     }
 
     /**
      * create a new EnhancedStave, with all notes transposed
      */
-    transpose(semiTones:number): EnhancedStave {
-       const transposedNotes = this.notes.map<StaveNote>(staveNote => {
+    transpose(semiTones: number): EnhancedStave {
+        const transposedNotes = this.notes.map<StaveNote>(staveNote => {
             return {
                 ...staveNote,
                 note: staveNote.note?.transpose(semiTones)

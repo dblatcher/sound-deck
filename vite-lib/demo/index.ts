@@ -1,4 +1,4 @@
-import { EnhancedStave, MusicControl, parseStaveNotes, PitchedNote, playMusic, SoundControl, SoundDeck, Metronome } from "../src";
+import { EnhancedStave, MusicControl, parseStaveNotes, PitchedNote, playMusic, SoundControl, SoundDeck, Metronome, parseStaveChords } from "../src";
 
 const mySoundDeck = new SoundDeck(undefined, true);
 
@@ -60,6 +60,19 @@ document.body.appendChild(makePlayButton('ode to joy', () =>
                 soundType: 'tone',
 
             }, odeToJoy)
+        ]
+        , 6, false)));
+
+
+const parsedChord = parseStaveChords('[3,A4][1][3,B4][1][4,C5,E5,Bb4]')
+
+document.body.appendChild(makePlayButton('parsed chord', () =>
+    playMusic(mySoundDeck)(
+        [
+            new EnhancedStave({
+                soundType: 'tone',
+
+            }, parsedChord)
         ]
         , 6, false)));
 
