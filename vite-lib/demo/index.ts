@@ -88,32 +88,54 @@ document.body.appendChild(makePlayButton('test chord', () => {
         [
             new EnhancedStave({
                 soundType: 'tone',
-                type: 'triangle',
+                type: 'square',
             }, [
                 {
                     beats: 2,
-                    atBeat: betweenBeats * 0,
+                    atBeat: 2 + betweenBeats * 0,
                     note: cNote
                 },
                 ...([cNote, eNote].map(note => ({
                     beats: 2,
-                    atBeat: betweenBeats * 1,
-                    note
+                    atBeat: 2 + betweenBeats * 1,
+                    note,
                 }))),
                 ...([cNote, eNote, gNote].map(note => ({
                     beats: 2,
-                    atBeat: betweenBeats * 2,
-                    note
+                    atBeat: 2 + betweenBeats * 2,
+                    note,
+                    volume: 3,
                 }))),
                 ...([cNote, eNote, gNote, bFlatNote].map(note => ({
                     beats: 8,
-                    atBeat: betweenBeats * 3,
-                    note
+                    atBeat: 2 + betweenBeats * 3,
+                    note,
+                    volume: .5
                 }))),
 
-            ])
+            ], .5)
         ]
         , 6, false)
+}));
+
+document.body.appendChild(makePlayButton('getting louder', () => {
+    const cNote = new PitchedNote('C', 4);
+    return playMusic(mySoundDeck)(
+        [
+            new EnhancedStave({
+                soundType: 'tone',
+                type: 'sawtooth',
+            }, [.05, .1, .2, .4, .8].map((volume, index) => (
+                {
+                    atBeat: 1 + (4 * index),
+                    note: cNote,
+                    beats: 3,
+                    volume
+                }))
+
+                , .25)
+        ]
+        , 3, false)
 }));
 
 const makeMetronmeWidget = () => {

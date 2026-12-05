@@ -9,6 +9,7 @@ export type StaveNote = {
     note?: PitchedNote,
     beats: number,
     atBeat: number,
+    volume?: number,
 }
 
 export type Stave = {

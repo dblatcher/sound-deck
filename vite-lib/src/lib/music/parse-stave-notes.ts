@@ -1,8 +1,18 @@
-import { isNote, isOctive, Note, PitchedNote } from "../notes";
+import { isNote, isOctive, Note, Octive, PitchedNote } from "../notes";
 import { StaveNote } from "./types";
 
+type Chord = {
+    beats: number;
+    notesAndOctives: {
+        octive: Octive;
+        note: Note;
+    }[];
+}
 
 const NOTE_OR_REST_PATTERN = /[A,B,C,D,E,F,G,-][b,#]?([0-8]|[v,^]+)?\.*/gm;
+const BRACKET_SET_PATTERN = /\[[^\[\]]*\]/gm
+
+
 
 export const parseStaveNotes = (input: string): StaveNote[] => {
     const notesStrings = Array.from(input.matchAll(NOTE_OR_REST_PATTERN)).map(match => match[0])
@@ -56,10 +66,6 @@ export const parseStaveNotes = (input: string): StaveNote[] => {
 }
 
 
-
-const BRACKET_SET_PATTERN = /\[[^\[\]]*\]/gm
-
-
 const parseNoteAndOctive = (noteString: string) => {
     const octive = Number(noteString.substring(noteString.length - 1))
     const note = noteString.substring(0, noteString.length - 1).trim()
@@ -69,7 +75,7 @@ const parseNoteAndOctive = (noteString: string) => {
     return []
 }
 
-const parseSet = (set: string[]) => {
+const parseSet = (set: string[]): Chord[] => {
     const [timeString, ...noteStrings] = set;
     const beats = Number(timeString)
     if (isNaN(beats)) {

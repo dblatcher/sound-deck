@@ -128,7 +128,8 @@ export const playMusic = (soundDeck: AbstractSoundDeck) => (staves: Array<Stave 
             enhancedStaves.forEach(stave => {
                 const notesAtTime = stave.indexedNotes.get(time) ?? [];
                 notesAtTime.forEach(note => {
-                    playNote(soundDeck, note, stave.instrument, (stave.volume ?? 1) * state.volume, tempo)
+                    const volume = (note.volume ?? 1) * (stave.volume ?? 1) * state.volume;
+                    playNote(soundDeck, note, stave.instrument, volume, tempo)
                 })
             })
 
