@@ -189,7 +189,6 @@ export class SoundDeck extends AbstractSoundDeck {
         }
         oscillatorNode.frequency.setValueAtTime(frequency, audioCtx.currentTime);
         oscillatorNode.frequency.linearRampToValueAtTime(endFrequency, audioCtx.currentTime + duration);
-
         const gainNode = this.makeGainWithPattern(audioCtx, config.duration ?? 1, config)
 
         oscillatorNode.connect(gainNode).connect(masterGain);
